@@ -47,7 +47,7 @@ pipeline {
         }
         stage('Deploy Review') {
             environment {
-                SERVER_IP = '16.171.174.63'
+                SERVER_IP = '16.170.245.162'
                 SERVER_USERNAME = 'ubuntu'
             }
             steps {
@@ -71,7 +71,7 @@ pipeline {
         }
         stage('Deploy staging') {
             environment {
-                SERVER_IP = '13.60.217.110'
+                SERVER_IP = '13.60.170.173'
                 SERVER_USERNAME = 'ubuntu'
             }
             steps {
@@ -96,7 +96,7 @@ pipeline {
         stage('Deploy Prod') {
             //when{expression {GIT_BRANCH == 'origin/prod'}}
             environment {
-                SERVER_IP = '16.170.208.72'
+                SERVER_IP = '16.171.140.146'
                 SERVER_USERNAME = 'ubuntu'
             }
             steps {
