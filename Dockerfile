@@ -1,16 +1,17 @@
-ARG version="latest" 
+ARG version="latest"
 FROM nginx:${version}
 
 LABEL maintainer="Peterson MOUANDA"
 
-RUN apt-get update && \ 
-    apt-get install -y git \
-    && apt-get clean \ 
-    && rm-rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN rm -rf /usr/share/nginx/html/* \
-    && git clone https://github.com/diranetafen/static-website-example.git /usr/share/nginx/html/ 
+    && git clone --depth 1 https://github.com/diranetafen/static-website-example.git /tmp/site \
+    && cp -r /tmp/site/. /usr/share/nginx/html/ \
+    && rm -rf /tmp/site /usr/share/nginx/html/.git
 
 EXPOSE 80
 
-ENTRYPOINT [ "/usr/sbin/nginx", "-g", "daemon off;" ]
+CMD ["nginx", "-g", "daemon off;"]
