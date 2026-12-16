@@ -4,8 +4,8 @@ pipeline {
     environment {
         IMAGE_NAME = 'webapp'
         IMAGE_TAG = 'v1'
-        DOCKER_PASSWORD = credentials('docker-password')
-        DOCKER_USERNAME = 'votre_docker_username'
+        DOCKER_CREDS_ID = 'docker-password'
+        SSH_KEY_ID = 'key-pair'
         HOST_PORT = 80
         CONTAINER_PORT = 80
         IP_DOCKER = '172.17.0.1'
@@ -25,11 +25,13 @@ pipeline {
             steps {
                 script {
                     sh '''
+                        docker rm -f $IMAGE_NAME || true
                         docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $IMAGE_NAME:$IMAGE_TAG
                         sleep 5
-                        curl -I http://$IP_DOCKER
-                        sleep 5
-                        docker stop $IMAGE_NAME
+                        curl -f -I http://$IP_DOCKER
+                        EXIT_CODE=$?
+                        docker stop $IMAGE_NAME || true
+                        exit $EXIT_CODE
                     '''
                 }
             }
@@ -37,11 +39,17 @@ pipeline {
         stage('Release') {
             steps {
                 script {
-                    sh '''
-                        docker tag $IMAGE_NAME:$IMAGE_TAG $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG
-                        echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
-                        docker push $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG
-                    '''
+                    withCredentials([usernamePassword(
+                        credentialsId: env.DOCKER_CREDS_ID,
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )]) {
+                        sh '''
+                            docker tag $IMAGE_NAME:$IMAGE_TAG $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG
+                            echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                            docker push $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG
+                        '''
+                    }
                 }
             }
         }
@@ -55,16 +63,22 @@ pipeline {
                     timeout(time: 30, unit: "MINUTES") {
                         input message: "Voulez vous réaliser un deploiement sur l'environnement de review ?", ok: 'Yes'
                     }
-                    sshagent(['key-pair']) {
-                        sh '''
-                            echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
-                            sleep 30
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
-                            sleep 5
-                            curl -I http://$SERVER_IP:$HOST_PORT
-                        '''
+                    withCredentials([usernamePassword(
+                        credentialsId: env.DOCKER_CREDS_ID,
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )]) {
+                        sshagent([env.SSH_KEY_ID]) {
+                            sh '''
+                                echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
+                                sleep 30
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
+                                sleep 5
+                                curl -I http://$SERVER_IP:$HOST_PORT
+                            '''
+                        }
                     }
                 }
             }
@@ -79,16 +93,22 @@ pipeline {
                     timeout(time: 30, unit: "MINUTES") {
                         input message: "Voulez vous réaliser un deploiement sur l'environnement de staging ?", ok: 'Yes'
                     }
-                    sshagent(['key-pair']) {
-                        sh '''
-                            echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
-                            sleep 30
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
-                            sleep 5
-                            curl -I http://$SERVER_IP:$HOST_PORT
-                        '''
+                    withCredentials([usernamePassword(
+                        credentialsId: env.DOCKER_CREDS_ID,
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )]) {
+                        sshagent([env.SSH_KEY_ID]) {
+                            sh '''
+                                echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
+                                sleep 30
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
+                                sleep 5
+                                curl -I http://$SERVER_IP:$HOST_PORT
+                            '''
+                        }
                     }
                 }
             }
@@ -104,16 +124,22 @@ pipeline {
                     timeout(time: 30, unit: "MINUTES") {
                         input message: "Voulez vous réaliser un deploiement sur l'environnement de Prod ?", ok: 'Yes'
                     }
-                    sshagent(['key-pair']) {
-                        sh '''
-                            echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
-                            sleep 30
-                            ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
-                            sleep 5
-                            curl -I http://$SERVER_IP:$HOST_PORT
-                        '''
+                    withCredentials([usernamePassword(
+                        credentialsId: env.DOCKER_CREDS_ID,
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )]) {
+                        sshagent([env.SSH_KEY_ID]) {
+                            sh '''
+                                echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker rm -f $IMAGE_NAME || echo 'All Image Container Deleted'"
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker pull $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG || echo 'Image Download Successfully'"
+                                sleep 30
+                                ssh -o StrictHostKeyChecking=no -l $SERVER_USERNAME $SERVER_IP "docker run --rm -dp $HOST_PORT:$CONTAINER_PORT --name $IMAGE_NAME $DOCKER_USERNAME/$IMAGE_NAME:$IMAGE_TAG"
+                                sleep 5
+                                curl -I http://$SERVER_IP:$HOST_PORT
+                            '''
+                        }
                     }
                 }
             }
